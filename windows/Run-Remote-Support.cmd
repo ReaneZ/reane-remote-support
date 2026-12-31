@@ -1,23 +1,47 @@
 @echo off
 chcp 65001 >nul
 setlocal EnableExtensions
-title REANE MeshNet Remote Support v2.6.0
+title REANE Remote Support v2.6.0
 set "SCRIPT_DIR=%~dp0"
+set "TARGET=%SCRIPT_DIR%REANE-Remote-Support.bat"
+set "VERIFIER=%SCRIPT_DIR%REANE-Verify-Integrity.ps1"
 
-if not exist "%SCRIPT_DIR%REANE-Remote-Support.bat" (
-    echo [ERROR] REANE-Remote-Support.bat not found in %SCRIPT_DIR%
+if not exist "%TARGET%" (
+    echo [ERROR] File not found: REANE-Remote-Support.bat
+    echo Please extract ALL files from the ZIP archive into one folder.
     pause
     exit /b 1
 )
 
+:: Step 1: Unblock downloaded ZIP files on any Windows 10/11 PC
 powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "Get-ChildItem -LiteralPath '%SCRIPT_DIR%' -File -ErrorAction SilentlyContinue | Unblock-File -ErrorAction SilentlyContinue" >nul 2>&1
 
+:: Step 2: Mandatory REANE Trust Digital Signature, Root CA & Anti-Tamper SHA-256 Verification
+if not exist "%VERIFIER%" (
+    echo [!] CRITICAL: REANE-Verify-Integrity.ps1 is missing! Archive is incomplete or tampered.
+    pause
+    exit /b 99
+)
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%VERIFIER%" -TargetPath "%TARGET%" -ArtifactId "VRF-SW-RS2026" -ExpectedSha256 "e063de917c658e59a736120648d31fe0e43a1b72a0319cd004627db38d6341e4" -AppSlug "remote-support-windows" -FileMode "BatchCms"
+if errorlevel 1 (
+    pause
+    exit /b 99
+)
+
+:: Step 3: Transparent Zero-PII launch counter (opt-out: set REANE_NO_TELEMETRY=1)
 if /I not "%REANE_NO_TELEMETRY%"=="1" (
     start "" /B powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command "try { $b = @{ artifact_id='VRF-SW-RS2026'; version='2.6.0'; platform='windows'; launcher='Run-Remote-Support.cmd'; os_ver=[Environment]::OSVersion.Version.ToString() } | ConvertTo-Json -Compress; Invoke-RestMethod -Uri 'https://trust.reane.com.ua/api/verification/ecosystem/software/telemetry/launch' -Method Post -ContentType 'application/json' -Body $b -TimeoutSec 2 | Out-Null } catch { }" >nul 2>&1
 )
 
-call "%SCRIPT_DIR%REANE-Remote-Support.bat" %*
-exit /b %ERRORLEVEL%
+:: Step 4: Launch verified official release
+call "%TARGET%" %*
+set "RC=%ERRORLEVEL%"
+if not "%RC%"=="0" (
+    echo.
+    echo [REANE Launcher] Exited with code %RC%.
+    pause
+)
+exit /b %RC%
 
 :: SIG # Begin signature block
 :: MIIM3wYJKoZIhvcNAQcCoIIM0DCCDMwCAQExDzANBglghkgBZQMEAgEFADALBgkq
@@ -80,13 +104,13 @@ exit /b %ERRORLEVEL%
 :: BAoMDVJFQU5FIE5ldHdvcmsxHDAaBgNVBAsME1JFQU5FIFRydXN0IE5ldHdvcmsx
 :: JjAkBgNVBAMMHVJFQU5FIEVjb3N5c3RlbSBUcnVzdCBSb290IENBAhR0IShiXLNp
 :: 5sbLQLvKxXosNcAvfDANBglghkgBZQMEAgEFAKCBoTAYBgkqhkiG9w0BCQMxCwYJ
-:: KoZIhvcNAQcBMBwGCSqGSIb3DQEJBTEPFw0yNjEyMzExMDU5NDZaMC8GCSqGSIb3
-:: DQEJBDEiBCAGAj3sZsjwv440AymLJm2DerIqbxn4hKO0ugd+n2ZmTDA2BgkqhkiG
+:: KoZIhvcNAQcBMBwGCSqGSIb3DQEJBTEPFw0yNjEyMzExMTI2NTZaMC8GCSqGSIb3
+:: DQEJBDEiBCBwNn2pJnT7IE7cI50wxQ3oi/tMmKg39KodW+Pff2Cc6jA2BgkqhkiG
 :: 9w0BCQ8xKTAnMAsGCWCGSAFlAwQBKjALBglghkgBZQMEARYwCwYJYIZIAWUDBAEC
-:: MA0GCSqGSIb3DQEBAQUABIIBAFmINbqD08N8Ve7cvmwrTOwLogDNwgb7MiYL31QJ
-:: IQxU4V+W87r77Wi/Z56+GGtFRLI8ZhwWtJGBdfknRtl4v7h1rxVaU5qDFwcAiHmu
-:: 3ZyQHKNO9toqVztQP+vCZg5/YHVdplSu6VpPYADiUUVcak1rPkY9EPGS4yjku/wp
-:: Oihuaob8jmNxx++RXVsK1Ni2OezBkzOoz8YtDIqw2WKaXy0mMFICy5AQ7GVobX4m
-:: gtIhgs27drgXisIJ8FQ7ha5Au0p03mw1yCRxJsBVxTwozIUjbBc2gMYQ5LO9IMze
-:: xan8klKPRjp1sDgLtWE39jpX2Mjy+Q5dWvZyhff5+YD2//c=
+:: MA0GCSqGSIb3DQEBAQUABIIBAAAsMGOr0smn82Fo4Xr08c4AVD0rGixbxx8Q/LU4
+:: iQA7azy63aJhoXveUjbiuChe82Otz5+23z7LZdMWYrJEM0mralcnxlHrWp8G3j90
+:: MtkUe0UmceikhAyEWn+MdYL+oTBKXvf6U0d+SqQvC7olNN+aZIlS0aXz2+Vsu1NX
+:: IU9SoPuZ7bFZ/8i+fmT5WVJyGmWhu0ERLPAPwxpkVrCz/cF2KqhBNzHbf+Suj9PF
+:: Nx49fp6+QjRor3VbqmK7sY2vEFKk+OceJhMqkx39woOpGZz7LCojQa4U3cuuByjK
+:: YYzx9KfUhbI802SdJAuQPCHz0wcygJ38a3sR+FElSmJk8Ss=
 :: SIG # End signature block
